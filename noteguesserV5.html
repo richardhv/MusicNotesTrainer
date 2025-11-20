@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Staff Master - Strict Score Mode</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #34495e;
+            --accent: #3498db;
+            --light: #ecf0f1;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --gold: #f1c40f;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--primary);
+            color: var(--light);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        h1, h2 { margin: 0 0 20px 0; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+
+        /* --- Screens --- */
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 800px;
+            text-align: center;
+            animation: fadein 0.3s;
+            position: absolute;
+        }
+        
+        @keyframes fadein { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .active { display: flex; position: relative; }
+
+        /* --- Buttons --- */
+        button {
+            background-color: var(--light);
+            color: var(--primary);
+            border: none;
+            padding: 12px 24px;
+            margin: 8px;
+            font-size: 1.1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+            font-weight: bold;
+            box-shadow: 0 4px 0px rgba(0,0,0,0.2);
+        }
+
+        button:hover { transform: translateY(-2px); background-color: white; }
+        button:active { transform: translateY(1px); box-shadow: 0 2px 0px rgba(0,0,0,0.2); }
+
+        .btn-note {
+            width: 60px;
+            height: 60px;
+            padding: 0;
+            font-size: 1.5rem;
+            margin: 6px;
+            background-color: #fff;
+        }
+
+        .btn-back {
+            background-color: transparent;
+            color: var(--light);
+            border: 2px solid var(--light);
+            box-shadow: none;
+        }
+        .btn-back:hover { color: var(--primary); background-color: var(--light); }
+
+        .btn-replay {
+            background-color: var(--accent);
+            color: white;
+            font-size: 1rem;
+            padding: 8px 16px;
+            border-radius: 20px;
+        }
+        .btn-replay:hover { background-color: #2980b9; }
+
+        /* --- Settings --- */
+        .setting-container {
+            display: flex;
+            gap: 15px;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .setting-option {
+            background-color: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 8px;
+            width: 140px;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .setting-option:hover { background-color: rgba(255,255,255,0.15); }
+
+        .setting-option.selected {
+            border-color: var(--accent);
+            background-color: rgba(255,255,255,0.25);
+            transform: scale(1.05);
+        }
+        
+        .setting-option h3 { margin: 0 0 10px 0; font-size: 1.1rem; }
+        .setting-option p { margin: 0; font-size: 0.9rem; opacity: 0.8; }
+
+        /* --- Leaderboard --- */
+        .lb-tabs { margin-bottom: 20px; }
+        .lb-tab-btn { padding: 8px 16px; font-size: 0.9rem; opacity: 0.7; }
+        .lb-tab-btn.active-tab { opacity: 1; background-color: var(--accent); color: white; }
+
+        .lb-table-container {
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+            padding: 20px;
+            width: 90%;
+            max-width: 600px;
+            min-height: 300px;
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; border-bottom: 2px solid rgba(255,255,255,0.1); padding-bottom: 10px; color: var(--accent); }
+        td { padding: 10px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        tr:first-child td { color: var(--gold); font-weight: bold; }
+
+        /* --- Game Area --- */
+        #canvas-container {
+            background-color: white;
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 4px solid #34495e;
+            position: relative;
+        }
+
+        canvas { display: block; }
+
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 10px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        #controls-bar {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+
+        #keyboard {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 15px;
+        }
+
+        /* --- Feedback --- */
+        .feedback-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 100;
+        }
+        
+        .correct-flash { background-color: rgba(46, 204, 113, 0.4); }
+        .wrong-flash { background-color: rgba(231, 76, 60, 0.4); }
+
+    </style>
+</head>
+<body>
+
+    <div id="menu-screen" class="screen active">
+        <div style="font-size: 5rem; margin-bottom: 10px;">🎼</div>
+        <h1>Grand Staff Master</h1>
+        <button onclick="startGame()">PLAY</button>
+        <button onclick="showSettings()">SETTINGS</button>
+        <button onclick="showLeaderboard()">LEADERBOARD</button>
+    </div>
+
+    <div id="settings-screen" class="screen">
+        <h2>Game Settings</h2>
+        <p>Select your challenge:</p>
+        
+        <div class="setting-container">
+            <div class="setting-option selected" id="mode-standard" onclick="setMode('standard')">
+                <h3>Standard</h3>
+                <p>Endless practice. Points +/- 1.</p>
+            </div>
+
+            <div class="setting-option" id="mode-timetrial" onclick="setMode('timetrial')">
+                <h3>Time Trial</h3>
+                <p>60 seconds. Maximize score.</p>
+            </div>
+
+            <div class="setting-option" id="mode-blitz50" onclick="setMode('blitz50')">
+                <h3>Blitz 50</h3>
+                <p>Reach Score 50. Race the clock.</p>
+            </div>
+
+            <div class="setting-option" id="mode-blitz20" onclick="setMode('blitz20')">
+                <h3>Blitz 20</h3>
+                <p>Reach Score 20. Quick sprint.</p>
+            </div>
+        </div>
+
+        <br><br>
+        <button class="btn-back" onclick="showMenu()">Back to Main Menu</button>
+    </div>
+
+    <div id="leaderboard-screen" class="screen">
+        <h2>Top 10 Scores</h2>
+        
+        <div class="lb-tabs">
+            <button class="lb-tab-btn active-tab" id="tab-timetrial" onclick="renderLeaderboard('timetrial')">Time Trial</button>
+            <button class="lb-tab-btn" id="tab-blitz50" onclick="renderLeaderboard('blitz50')">Blitz 50</button>
+            <button class="lb-tab-btn" id="tab-blitz20" onclick="renderLeaderboard('blitz20')">Blitz 20</button>
+        </div>
+
+        <div class="lb-table-container">
+            <table id="lb-table">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Player</th>
+                        <th>Date</th>
+                        <th>Score/Time</th>
+                    </tr>
+                </thead>
+                <tbody id="lb-body">
+                    </tbody>
+            </table>
+        </div>
+
+        <button class="btn-back" onclick="showMenu()" style="margin-top: 20px">Back</button>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div id="hud">
+            <span id="hud-left">Score: 0</span>
+            <span id="hud-right">Mode: Standard</span>
+        </div>
+
+        <div id="canvas-container">
+            <canvas id="staffCanvas" width="500" height="340"></canvas>
+        </div>
+
+        <div id="controls-bar">
+            <button class="btn-replay" onclick="replaySound()">🔊 Replay Sound</button>
+        </div>
+
+        <div id="keyboard">
+            <button class="btn-note" onclick="handleInput('C')">C</button>
+            <button class="btn-note" onclick="handleInput('D')">D</button>
+            <button class="btn-note" onclick="handleInput('E')">E</button>
+            <button class="btn-note" onclick="handleInput('F')">F</button>
+            <button class="btn-note" onclick="handleInput('G')">G</button>
+            <button class="btn-note" onclick="handleInput('A')">A</button>
+            <button class="btn-note" onclick="handleInput('B')">B</button>
+        </div>
+
+        <button class="btn-back" onclick="endGame(true)" style="margin-top:20px; font-size: 0.9rem;">Quit Game</button>
+    </div>
+
+    <div id="feedback" class="feedback-overlay"></div>
+
+    <script>
+        /* --- Audio Context Setup --- */
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+
+        function playTone(freq) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            osc.start();
+
+            const now = audioCtx.currentTime;
+            gainNode.gain.setValueAtTime(0, now);
+            gainNode.gain.linearRampToValueAtTime(0.3, now + 0.02);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+
+            osc.stop(now + 1.5);
+        }
+
+        /* --- Game State --- */
+        const state = {
+            currentMode: 'standard', 
+            score: 0,
+            // correctCount removed to ensure logic uses Net Score only
+            blitzTarget: 0,
+            timer: 0,
+            timerInterval: null,
+            targetNote: null,
+            isPlaying: false
+        };
+
+        const canvas = document.getElementById('staffCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Configuration for visual rendering
+        const G = {
+            step: 7,          
+            lineSpace: 14,    
+            startX: 40,
+            endX: 460,
+            trebleTopY: 70,   
+            bassTopY: 210,    
+            noteRadius: 9
+        };
+
+        const NOTES = [
+            { note: 'C', index: 14, freq: 1046.50 },
+            { note: 'B', index: 13, freq: 987.77 },
+            { note: 'A', index: 12, freq: 880.00 },
+            { note: 'G', index: 11, freq: 783.99 },
+            { note: 'F', index: 10, freq: 698.46 },
+            { note: 'E', index: 9, freq: 659.25 },
+            { note: 'D', index: 8, freq: 587.33 },
+            { note: 'C', index: 7, freq: 523.25 },
+            { note: 'B', index: 6, freq: 493.88 },
+            { note: 'A', index: 5, freq: 440.00 },
+            { note: 'G', index: 4, freq: 392.00 },
+            { note: 'F', index: 3, freq: 349.23 },
+            { note: 'E', index: 2, freq: 329.63 },
+            { note: 'D', index: 1, freq: 293.66 },
+            { note: 'C', index: 0, freq: 261.63 },
+            { note: 'B', index: -1, freq: 246.94 },
+            { note: 'A', index: -2, freq: 220.00 },
+            { note: 'G', index: -3, freq: 196.00 },
+            { note: 'F', index: -4, freq: 174.61 },
+            { note: 'E', index: -5, freq: 164.81 },
+            { note: 'D', index: -6, freq: 146.83 },
+            { note: 'C', index: -7, freq: 130.81 },
+            { note: 'B', index: -8, freq: 123.47 },
+            { note: 'A', index: -9, freq: 110.00 },
+            { note: 'G', index: -10, freq: 98.00 },
+            { note: 'F', index: -11, freq: 87.31 },
+            { note: 'E', index: -12, freq: 82.41 },
+            { note: 'D', index: -13, freq: 73.42 },
+            { note: 'C', index: -14, freq: 65.41 }
+        ];
+
+        /* --- Storage Logic --- */
+        const STORAGE_KEY = 'musicMasterScores_v3';
+
+        function getScores() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            if(data) return JSON.parse(data);
+            return { timetrial: [], blitz50: [], blitz20: [] };
+        }
+
+        function checkHighScore(mode, value) {
+            const scores = getScores()[mode] || [];
+            if (scores.length < 10) return true;
+
+            if (mode === 'timetrial') {
+                return value > scores[scores.length - 1].val;
+            } else {
+                return value < scores[scores.length - 1].val;
+            }
+        }
+
+        function saveScore(mode, value, playerName) {
+            const scores = getScores();
+            if (!scores[mode]) scores[mode] = [];
+
+            const dateStr = new Date().toLocaleDateString();
+            const safeName = playerName ? playerName.substring(0, 15) : "Anonymous";
+            
+            scores[mode].push({ val: value, date: dateStr, name: safeName });
+
+            if (mode === 'timetrial') {
+                scores[mode].sort((a, b) => b.val - a.val);
+            } else {
+                scores[mode].sort((a, b) => a.val - b.val);
+            }
+            scores[mode] = scores[mode].slice(0, 10);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+        }
+
+        /* --- Navigation --- */
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function showMenu() { showScreen('menu-screen'); }
+        function showSettings() { showScreen('settings-screen'); }
+        
+        function showLeaderboard() { 
+            showScreen('leaderboard-screen');
+            renderLeaderboard('timetrial');
+        }
+
+        function setMode(mode) {
+            state.currentMode = mode;
+            document.querySelectorAll('.setting-option').forEach(el => el.classList.remove('selected'));
+            document.getElementById(`mode-${mode}`).classList.add('selected');
+        }
+
+        function renderLeaderboard(mode) {
+            document.querySelectorAll('.lb-tab-btn').forEach(b => b.classList.remove('active-tab'));
+            document.getElementById(`tab-${mode}`).classList.add('active-tab');
+
+            const tbody = document.getElementById('lb-body');
+            tbody.innerHTML = '';
+
+            const scores = getScores()[mode] || [];
+            
+            if (scores.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; opacity:0.5;">No scores yet!</td></tr>';
+                return;
+            }
+
+            scores.forEach((entry, index) => {
+                const row = document.createElement('tr');
+                const displayValue = mode === 'timetrial' ? entry.val : entry.val.toFixed(1) + 's';
+                const name = entry.name || "Anonymous";
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${name}</td>
+                    <td>${entry.date}</td>
+                    <td>${displayValue}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        /* --- Game Logic --- */
+        function startGame() {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+
+            state.score = 0;
+            state.isPlaying = true;
+            
+            const hudRight = document.getElementById('hud-right');
+            showScreen('game-screen');
+
+            if (state.currentMode === 'standard') {
+                state.timer = 0;
+                hudRight.innerText = "Standard";
+            } else if (state.currentMode === 'timetrial') {
+                state.timer = 60;
+                hudRight.innerText = "Time: 60";
+            } else if (state.currentMode === 'blitz50') {
+                state.timer = 0;
+                state.blitzTarget = 50;
+                hudRight.innerText = "Time: 0.0s | Score: 0/50";
+            } else if (state.currentMode === 'blitz20') {
+                state.timer = 0;
+                state.blitzTarget = 20;
+                hudRight.innerText = "Time: 0.0s | Score: 0/20";
+            }
+
+            updateScoreDisplay();
+
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            state.timerInterval = setInterval(gameTick, 100);
+
+            nextNote();
+        }
+
+        function updateScoreDisplay() {
+            const left = document.getElementById('hud-left');
+            const right = document.getElementById('hud-right');
+            left.innerText = "Score: " + state.score;
+
+            if(state.currentMode.startsWith('blitz')) {
+                // Display NET Score vs Target
+                right.innerText = `Time: ${state.timer.toFixed(1)}s | Score: ${state.score}/${state.blitzTarget}`;
+            }
+        }
+
+        function gameTick() {
+            if (!state.isPlaying) return;
+            const right = document.getElementById('hud-right');
+
+            if (state.currentMode === 'timetrial') {
+                state.timer -= 0.1;
+                right.innerText = "Time: " + Math.ceil(state.timer);
+                if (state.timer <= 0) endGame();
+            } else if (state.currentMode.startsWith('blitz')) {
+                state.timer += 0.1;
+                updateScoreDisplay();
+            }
+        }
+
+        function nextNote() {
+            let newNote;
+            do {
+                const r = Math.floor(Math.random() * NOTES.length);
+                newNote = NOTES[r];
+            } while (state.targetNote && newNote.index === state.targetNote.index);
+            
+            state.targetNote = newNote;
+            drawScene(state.targetNote);
+            playTone(state.targetNote.freq);
+        }
+
+        function replaySound() {
+            if(state.targetNote && state.isPlaying) {
+                playTone(state.targetNote.freq);
+            }
+        }
+
+        function handleInput(noteName) {
+            if (!state.isPlaying) return;
+
+            if (noteName === state.targetNote.note) {
+                // CORRECT
+                flashFeedback('correct');
+                state.score++; // Increase net score
+                
+                // WIN CONDITION CHECK:
+                // Must reach the net score (e.g., 20 or 50)
+                if (state.currentMode.startsWith('blitz') && state.score >= state.blitzTarget) {
+                    endGame();
+                    return;
+                }
+                
+                updateScoreDisplay();
+                nextNote(); // Move to next note
+            } else {
+                // INCORRECT
+                flashFeedback('wrong');
+                state.score--; // Decrease net score
+                updateScoreDisplay();
+                // Do NOT move to next note. User must retry.
+            }
+        }
+
+        function flashFeedback(type) {
+            const fb = document.getElementById('feedback');
+            fb.className = 'feedback-overlay ' + (type === 'correct' ? 'correct-flash' : 'wrong-flash');
+            fb.style.opacity = '1';
+            setTimeout(() => { fb.style.opacity = '0'; }, 150);
+        }
+
+        function endGame(quit = false) {
+            state.isPlaying = false;
+            clearInterval(state.timerInterval);
+
+            if (quit) {
+                showMenu();
+                return;
+            }
+
+            let finalVal = 0;
+            let msg = "";
+            let qualifies = false;
+
+            if (state.currentMode === 'timetrial') {
+                finalVal = state.score;
+                msg = `Time's up!\nFinal Score: ${finalVal}`;
+                qualifies = checkHighScore('timetrial', finalVal);
+            } else if (state.currentMode.startsWith('blitz')) {
+                finalVal = parseFloat(state.timer.toFixed(1));
+                msg = `Target Reached!\nTime: ${finalVal}s`;
+                qualifies = checkHighScore(state.currentMode, finalVal);
+            }
+
+            if (state.currentMode !== 'standard' && qualifies) {
+                setTimeout(() => {
+                    const name = prompt(`${msg}\n\nNEW HIGH SCORE! Enter your name:`);
+                    if (name) {
+                        saveScore(state.currentMode, finalVal, name);
+                    } else {
+                        saveScore(state.currentMode, finalVal, "Anonymous");
+                    }
+                    showScreen('leaderboard-screen');
+                    renderLeaderboard(state.currentMode);
+                }, 100);
+            } else {
+                alert(msg);
+                if (state.currentMode !== 'standard') {
+                    showScreen('leaderboard-screen');
+                    renderLeaderboard(state.currentMode);
+                } else {
+                    showMenu();
+                }
+            }
+        }
+
+        /* --- Drawing Engine --- */
+        function drawScene(activeNote) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawStaves();
+
+            let noteX = canvas.width / 2;
+            let noteY = 0;
+            
+            if (activeNote.index >= 0) {
+                const stepsFromTop = 10 - activeNote.index; 
+                noteY = G.trebleTopY + (stepsFromTop * G.step);
+            } else {
+                const stepsFromTop = -2 - activeNote.index;
+                noteY = G.bassTopY + (stepsFromTop * G.step);
+            }
+
+            drawNoteHead(noteX, noteY, activeNote.index);
+        }
+
+        function drawStaves() {
+            ctx.strokeStyle = "#000";
+            ctx.lineWidth = 2;
+            ctx.fillStyle = "#000";
+
+            // Staves
+            for(let i=0; i<5; i++) {
+                let y = G.trebleTopY + (i * G.lineSpace);
+                drawLine(G.startX, y, G.endX, y);
+            }
+            for(let i=0; i<5; i++) {
+                let y = G.bassTopY + (i * G.lineSpace);
+                drawLine(G.startX, y, G.endX, y);
+            }
+
+            // Clefs
+            ctx.font = "85px serif"; // Large Treble
+            ctx.fillText("𝄞", G.startX + 10, G.trebleTopY + 58); 
+
+            ctx.font = "65px serif"; // Standard Bass
+            ctx.fillText("𝄢", G.startX + 15, G.bassTopY + 42);
+
+            // Brace
+            drawLine(G.startX, G.trebleTopY, G.startX, G.bassTopY + (4 * G.lineSpace));
+            ctx.beginPath();
+            ctx.lineWidth = 4;
+            ctx.moveTo(G.startX - 5, G.trebleTopY);
+            ctx.quadraticCurveTo(G.startX - 25, (G.trebleTopY + G.bassTopY)/2 + 30, G.startX - 5, G.bassTopY + (4 * G.lineSpace));
+            ctx.stroke();
+            ctx.lineWidth = 2; 
+        }
+
+        function drawLine(x1, y1, x2, y2) {
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        }
+
+        function drawNoteHead(x, y, index) {
+            ctx.fillStyle = "black";
+            ctx.strokeStyle = "black";
+            ctx.beginPath();
+            ctx.ellipse(x, y, G.noteRadius + 3, G.noteRadius, 0, 0, 2 * Math.PI);
+            ctx.fill();
+
+            const lineW = 24; 
+
+            if (index === 0) { // Middle C
+                drawLine(x - lineW, y, x + lineW, y);
+            }
+            if (index > 10) { // Treble Ledgers
+                for (let i = 12; i <= index; i += 2) {
+                    let ly = G.trebleTopY + ((10 - i) * G.step);
+                    drawLine(x - lineW, ly, x + lineW, ly);
+                }
+            }
+            if (index < -10) { // Bass Ledgers
+                for (let i = -12; i >= index; i -= 2) {
+                    let ly = G.bassTopY + ((-2 - i) * G.step);
+                    drawLine(x - lineW, ly, x + lineW, ly);
+                }
+            }
+        }
+
+        // Initialize
+        showMenu();
+
+    </script>
+</body>
+</html>
